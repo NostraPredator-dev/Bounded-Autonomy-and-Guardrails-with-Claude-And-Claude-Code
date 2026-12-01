@@ -2,13 +2,12 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { query } from '@anthropic-ai/claude-agent-sdk';
 import { CodeReviewOrchestrator } from '../src/orchestrator.js';
 import type { ReviewReport } from '../src/types/report-types.js';
- 
+
 vi.mock('@anthropic-ai/claude-agent-sdk', () => ({
   query: vi.fn(),
 }));
- 
+
 const sampleValidReport: ReviewReport = {
-  metadata: {} as ReviewReport['metadata'],
   pullRequest: {
     number: 1,
     owner: 'udacity',
@@ -18,22 +17,22 @@ const sampleValidReport: ReviewReport = {
     {
       file: 'src/app.ts',
       codeQuality: {
-        issues: [],
         file: 'src/app.ts',
         overallScore: 88,
-        summary: 'No code quality issues found.',
+        summary: 'No major quality or security issues found.',
+        issues: [],
       },
       testCoverage: {
         file: 'src/app.ts',
-        summary: 'Test coverage is estimated at 80%.',
         hasTests: true,
-        testFiles: ['src/app.test.ts'],
+        testFiles: ['tests/app.test.ts'],
         untestedPaths: [],
-        coverageEstimate: 80,
+        coverageEstimate: 85,
+        summary: 'Good baseline coverage with minor edge cases remaining.',
       },
       refactorings: {
         file: 'src/app.ts',
-        summary: 'No refactoring opportunities found.',
+        summary: 'Code structure is clean.',
         suggestions: [],
       },
     },
@@ -47,14 +46,24 @@ const sampleValidReport: ReviewReport = {
   },
   recommendations: [
     {
-      category: 'testing',
       priority: 'medium',
+      category: 'testing',
       files: ['src/app.ts'],
-      description: 'Cover empty and boundary inputs in unit tests.',
+      description: 'Add unit tests for edge cases and boundary inputs.',
     },
   ],
+  metadata: {
+    analyzedAt: '2026-12-01T00:00:00.000Z',
+    duration: 1200,
+    agentVersions: {
+      orchestrator: '1.0.0',
+      codeQualityAnalyzer: '1.0.0',
+      testCoverageAnalyzer: '1.0.0',
+      refactoringSuggester: '1.0.0',
+    },
+  },
 };
- 
+
 function createAsyncStream(messages: unknown[]) {
   return {
     async *[Symbol.asyncIterator]() {
@@ -64,15 +73,15 @@ function createAsyncStream(messages: unknown[]) {
     },
   };
 }
- 
+
 describe('CodeReviewOrchestrator', () => {
   const originalModel = process.env.ANTHROPIC_MODEL;
- 
+
   beforeEach(() => {
     vi.clearAllMocks();
     process.env.ANTHROPIC_MODEL = 'claude-sonnet-4-5-20250929';
   });
- 
+
   afterEach(() => {
     if (originalModel === undefined) {
       delete process.env.ANTHROPIC_MODEL;
@@ -80,23 +89,23 @@ describe('CodeReviewOrchestrator', () => {
       process.env.ANTHROPIC_MODEL = originalModel;
     }
   });
- 
+
   describe('Configuration', () => {
     it('should initialize with default options', () => {
       const orchestrator = new CodeReviewOrchestrator();
       expect(orchestrator).toBeInstanceOf(CodeReviewOrchestrator);
     });
- 
+
     it('should accept custom rate limit configuration', () => {
       const orchestrator = new CodeReviewOrchestrator({
         model: 'claude-sonnet-4-5-20250929',
         maxTurns: 15,
       });
- 
+
       expect(orchestrator).toBeInstanceOf(CodeReviewOrchestrator);
     });
   });
- 
+
   describe('reviewPullRequest', () => {
     it('should fetch PR files from GitHub MCP', async () => {
       vi.mocked(query).mockReturnValue(
@@ -104,14 +113,14 @@ describe('CodeReviewOrchestrator', () => {
           { type: 'result', structured_output: sampleValidReport },
         ]) as unknown as ReturnType<typeof query>
       );
- 
+
       const orchestrator = new CodeReviewOrchestrator();
       await orchestrator.reviewPullRequest(
         'udacity',
         'cd14715-simple-todo-app',
         1
       );
- 
+
       expect(query).toHaveBeenCalledTimes(1);
       const callArg = vi.mocked(query).mock.calls[0]?.[0] as {
         prompt?: string;
@@ -129,21 +138,21 @@ describe('CodeReviewOrchestrator', () => {
         callArg?.options?.allowedTools?.some((t) => t.startsWith('mcp__github__'))
       ).toBe(true);
     });
- 
+
     it('should spawn all 3 subagents in parallel', async () => {
       vi.mocked(query).mockReturnValue(
         createAsyncStream([
           { type: 'result', structured_output: sampleValidReport },
         ]) as unknown as ReturnType<typeof query>
       );
- 
+
       const orchestrator = new CodeReviewOrchestrator();
       await orchestrator.reviewPullRequest(
         'udacity',
         'cd14715-simple-todo-app',
         1
       );
- 
+
       const callArg = vi.mocked(query).mock.calls[0]?.[0] as {
         prompt?: string;
         options?: {
@@ -151,7 +160,7 @@ describe('CodeReviewOrchestrator', () => {
           agents?: Record<string, unknown>;
         };
       };
- 
+
       expect(callArg?.options?.allowedTools).toContain('Task');
       expect(callArg?.options?.agents).toEqual(
         expect.objectContaining({
@@ -162,7 +171,7 @@ describe('CodeReviewOrchestrator', () => {
       );
       expect(callArg?.prompt).toMatch(/parallel/i);
     });
- 
+
     it('should aggregate results into ReviewReport', async () => {
       vi.mocked(query).mockReturnValue(
         createAsyncStream([
@@ -170,24 +179,26 @@ describe('CodeReviewOrchestrator', () => {
           { type: 'result', structured_output: sampleValidReport },
         ]) as unknown as ReturnType<typeof query>
       );
- 
+
       const orchestrator = new CodeReviewOrchestrator();
       const report = await orchestrator.reviewPullRequest(
         'udacity',
         'cd14715-simple-todo-app',
         1
       );
- 
+
       expect(report.pullRequest.owner).toBe('udacity');
       expect(report.pullRequest.repo).toBe('cd14715-simple-todo-app');
       expect(report.pullRequest.number).toBe(1);
       expect(report.summary.overallScore).toBe(88);
       expect(report.fileReviews).toHaveLength(1);
       expect(report.recommendations[0]?.description).toBe(
-        'Cover empty and boundary inputs in unit tests.'
+        'Add unit tests for edge cases and boundary inputs.'
       );
+      expect(report.recommendations[0]?.files).toContain('src/app.ts');
+      expect(report.metadata.analyzedAt).toBeDefined();
     });
- 
+
     it('should validate output with Zod schema', async () => {
       vi.mocked(query).mockReturnValue(
         createAsyncStream([
@@ -206,14 +217,14 @@ describe('CodeReviewOrchestrator', () => {
           },
         ]) as unknown as ReturnType<typeof query>
       );
- 
+
       const orchestrator = new CodeReviewOrchestrator();
       await expect(
         orchestrator.reviewPullRequest('udacity', 'cd14715-simple-todo-app', 1)
       ).rejects.toThrow(/validation|schema/i);
     });
   });
- 
+
   describe('Integration', () => {
     // These tests require actual API keys and should be skipped in CI
     it.skip('should review a real small PR', async () => {

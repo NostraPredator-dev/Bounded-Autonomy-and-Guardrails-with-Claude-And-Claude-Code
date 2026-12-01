@@ -1,5 +1,4 @@
 import { query } from '@anthropic-ai/claude-agent-sdk';
-import { zodToJsonSchema } from 'zod-to-json-schema';
 import { mcpServersConfig } from './config/mcp.config';
 import {
   codeQualityAnalyzer,
@@ -7,7 +6,11 @@ import {
   refactoringSuggester,
 } from './agents/index';
 import { ORCHESTRATOR_PROMPT } from './prompts/index';
-import { ReviewReportSchema, type ReviewReport } from './types/report-types';
+import { 
+  ReviewReportSchema,
+  ReviewReportJSONSchema,
+  type ReviewReport 
+} from './types/report-types';
  
 /**
 * Orchestrator configuration options
@@ -48,10 +51,6 @@ export class CodeReviewOrchestrator {
       );
     }
  
-    const jsonSchema = zodToJsonSchema(ReviewReportSchema, {
-      $refStrategy: 'root',
-    });
- 
     const userPrompt = `${ORCHESTRATOR_PROMPT}
  
 Target Pull Request:
@@ -88,7 +87,7 @@ Fetch PR #${prNumber} from ${owner}/${repo}, run the code-quality-analyzer, test
           ],
           outputFormat: {
             type: 'json_schema',
-            schema: jsonSchema,
+            schema: ReviewReportJSONSchema,
           },
         },
       });

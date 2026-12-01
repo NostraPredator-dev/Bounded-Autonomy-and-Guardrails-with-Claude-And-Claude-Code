@@ -1,6 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ZodError } from 'zod';
 import { ReviewReportSchema, ReviewReportJSONSchema } from '../src/types/report-types.js';
+import { CodeQualityResultSchema, TestCoverageResultSchema, RefactoringSuggestionSchema } from '../src/types/analysis-results.js'
 
 describe('Zod Schemas', () => {
     const validReport = {
@@ -133,4 +134,62 @@ describe('Zod Schemas', () => {
             ])
         );
     });
+});
+
+describe('Subagent Schemas', () => {
+  it('validates CodeQualityResultSchema', () => {
+    const validCodeQuality = {
+      file: 'src/app.ts',
+      overallScore: 90,
+      summary: 'Clean implementation with no critical issues.',
+      issues: [],
+    };
+ 
+    expect(() => CodeQualityResultSchema.parse(validCodeQuality)).not.toThrow();
+    expect(
+      CodeQualityResultSchema.safeParse({
+        file: 'src/app.ts',
+        overallScore: 'invalid',
+      }).success
+    ).toBe(false);
+  });
+ 
+  it('validates TestCoverageResultSchema', () => {
+    const validTestCoverage = {
+      file: 'src/app.ts',
+      hasTests: true,
+      testFiles: ['tests/app.test.ts'],
+      untestedPaths: [],
+      coverageEstimate: 85,
+      summary: 'Good coverage across core branches.',
+    };
+ 
+    expect(() =>
+      TestCoverageResultSchema.parse(validTestCoverage)
+    ).not.toThrow();
+    expect(
+      TestCoverageResultSchema.safeParse({
+        file: 'src/app.ts',
+        hasTests: 'yes',
+      }).success
+    ).toBe(false);
+  });
+ 
+  it('validates RefactoringSuggestionSchema', () => {
+    const validRefactoring = {
+      file: 'src/app.ts',
+      summary: 'Consider extracting helper logic for readability.',
+      suggestions: [],
+    };
+ 
+    expect(() =>
+      RefactoringSuggestionSchema.parse(validRefactoring)
+    ).not.toThrow();
+    expect(
+      RefactoringSuggestionSchema.safeParse({
+        file: 'src/app.ts',
+        suggestions: 'not-an-array',
+      }).success
+    ).toBe(false);
+  });
 });

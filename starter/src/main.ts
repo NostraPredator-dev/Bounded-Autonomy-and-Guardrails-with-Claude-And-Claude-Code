@@ -9,6 +9,7 @@ import {
   logReviewComplete,
   logReviewError,
 } from './utils/logger.js';
+import { formatError } from './utils/error-handler.js';
  
 // Load environment variables
 dotenv.config();
@@ -116,7 +117,8 @@ async function main() {
     logger.info(`  HTML:     reports/${baseName}.html`);
     logger.info(`  Overall score: ${report.summary.overallScore}/100`);
   } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
+    const message = formatError(error);
+    const err = error instanceof Error ? error : new Error(message);
     logReviewError(owner, repo, prNumber, err);
     process.exit(1);
   }

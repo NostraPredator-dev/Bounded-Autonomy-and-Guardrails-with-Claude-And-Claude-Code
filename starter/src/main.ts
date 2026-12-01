@@ -3,6 +3,12 @@ import * as path from 'node:path';
 import * as dotenv from 'dotenv';
 import { CodeReviewOrchestrator } from './orchestrator.js';
 import { ReportGenerator } from './utils/report-generator.js';
+import {
+  logger,
+  logReviewStart,
+  logReviewComplete,
+  logReviewError,
+} from './utils/logger.js';
  
 // Load environment variables
 dotenv.config();
@@ -16,17 +22,15 @@ async function main() {
  
   // 1. Validate command line arguments
   if (!owner || !repo || !prStr) {
-    console.error(
-      'Error: Missing required arguments.\nUsage: npm run dev -- <owner> <repo> <pr-number>'
+    logger.error(
+      'Missing required arguments. Usage: npm run dev -- <owner> <repo> <pr-number>'
     );
     process.exit(1);
   }
  
   const prNumber = Number(prStr);
   if (!Number.isInteger(prNumber) || prNumber <= 0) {
-    console.error(
-      `Error: Invalid PR number "${prStr}". Expected a positive integer.`
-    );
+    logger.error(`Invalid PR number "${prStr}". Expected a positive integer.`);
     process.exit(1);
   }
  
@@ -39,8 +43,8 @@ async function main() {
  
   if (hasAwsKeys) {
     if (!process.env.AWS_REGION?.trim()) {
-      console.error(
-        'Error: AWS_REGION must be set when using AWS Bedrock authentication.'
+      logger.error(
+        'AWS_REGION must be set when using AWS Bedrock authentication.'
       );
       process.exit(1);
     }
@@ -48,8 +52,8 @@ async function main() {
   } else if (hasAnthropicKey) {
     console.log('🔐 Using Anthropic API authentication');
   } else {
-    console.error(
-      'Error: No authentication configured. Set either:\n' +
+    logger.error(
+      'No authentication configured. Set either:\n' +
         '  - ANTHROPIC_API_KEY, OR\n' +
         '  - AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY, and AWS_REGION'
     );
@@ -59,15 +63,17 @@ async function main() {
   // 3. Validate ANTHROPIC_MODEL environment variable
   const model = process.env.ANTHROPIC_MODEL?.trim();
   if (!model) {
-    console.error(
-      'Error: ANTHROPIC_MODEL environment variable is required.\n' +
+    logger.error(
+      'ANTHROPIC_MODEL environment variable is required.\n' +
         '  - For AWS Bedrock: us.anthropic.claude-sonnet-4-5-20250929-v1:0\n' +
         '  - For Anthropic API: claude-sonnet-4-5-20250929'
     );
     process.exit(1);
   }
  
-  console.log('start here', owner, repo, prStr);
+  const startTime = Date.now();
+  logger.info(`Starting review of ${owner}/${repo} PR #${prNumber}`);
+  logReviewStart(owner, repo, prNumber);
  
   try {
     // 4. Create orchestrator instance and run PR review
@@ -95,13 +101,23 @@ async function main() {
       fs.writeFile(jsonPath, jsonContent, 'utf-8'),
     ]);
  
-    console.log('Reports saved successfully:');
-    console.log(`  - Markdown: ${mdPath}`);
-    console.log(`  - HTML:     ${htmlPath}`);
-    console.log(`  - JSON:     ${jsonPath}`);
+    const duration = Date.now() - startTime;
+    logReviewComplete(
+      owner,
+      repo,
+      prNumber,
+      report.summary.overallScore,
+      duration
+    );
+ 
+    logger.info('Review complete. Reports saved:');
+    logger.info(`  JSON:     reports/${baseName}.json`);
+    logger.info(`  Markdown: reports/${baseName}.md`);
+    logger.info(`  HTML:     reports/${baseName}.html`);
+    logger.info(`  Overall score: ${report.summary.overallScore}/100`);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    console.error(`Error: ${message}`);
+    const err = error instanceof Error ? error : new Error(String(error));
+    logReviewError(owner, repo, prNumber, err);
     process.exit(1);
   }
 }

@@ -38,7 +38,7 @@ export const ReviewReportSchema = z.object({
   metadata: z.object({
     analyzedAt: z.string(),
     duration: z.number(),
-    agentVersions: z.record(z.string())
+    agentVersions: z.record(z.string(), z.string())
   })
 });
 
@@ -59,7 +59,9 @@ const toJsonSchema = (schema: z.ZodTypeAny): JsonSchema =>
  * Per SDK docs: https://platform.claude.com/docs/en/agent-sdk/structured-outputs
  * Use $refStrategy: 'root' to properly inline all $ref definitions
  */
-const rawSchema: JsonSchema = toJsonSchema(ReviewReportSchema);
+const rawSchema = z.toJSONSchema(ReviewReportSchema, {
+  target: 'draft-7',
+}) as JsonSchema;
 
 // Extract the actual schema - zodToJsonSchema may wrap it with extra properties
-export const ReviewReportJSONSchema = rawSchema;
+export const ReviewReportJSONSchema: JsonSchema = rawSchema;

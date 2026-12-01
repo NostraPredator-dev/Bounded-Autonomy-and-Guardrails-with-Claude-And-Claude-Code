@@ -1,7 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { ZodError } from 'zod';
-import { zodToJsonSchema } from 'zod-to-json-schema';
-import { ReviewReportSchema } from '../src/types/report-types.js';
+import { ReviewReportSchema, ReviewReportJSONSchema } from '../src/types/report-types.js';
 
 describe('Zod Schemas', () => {
     const validReport = {
@@ -102,24 +101,35 @@ describe('Zod Schemas', () => {
     });
 
     it('exports a valid JSON schema with required properties', () => {
-        const jsonSchema = zodToJsonSchema(ReviewReportSchema, {
-            $refStrategy: 'root',
-        }) as {
-            type?: string;
-            required?: string[];
-            properties?: Record<string, unknown>;
-        };
+        const exported = ReviewReportJSONSchema as Record< string, unknown >;
+        expect(exported).toBeDefined();
 
-        expect(jsonSchema).toBeDefined();
-        expect(jsonSchema.type).toBe('object');
-        expect(jsonSchema.properties).toBeDefined();
-        expect(jsonSchema.required).toEqual(
+        const rawJsonSchema = (
+            exported.schema && typeof exported.schema === 'object'
+            ? exported.schema
+            : exported
+        ) as Record<string, unknown>;
+        
+        // If $refStrategy: 'root' wraps the root object in a $ref, resolve it
+        const definitions = rawJsonSchema.definitions as
+            | Record<string, Record<string, unknown>>
+            | undefined;
+        const refName =
+            typeof rawJsonSchema.$ref === 'string'
+            ? rawJsonSchema.$ref.replace(/^#\/definitions\//, '')
+            : undefined;
+        const targetSchema =
+            refName && definitions?.[refName] ? definitions[refName] : rawJsonSchema;
+        
+        expect(targetSchema.type).toBe('object');
+        expect(targetSchema.properties).toBeDefined();
+        expect(targetSchema.required).toEqual(
             expect.arrayContaining([
-                'pullRequest',
-                'fileReviews',
-                'summary',
-                'recommendations',
-                'metadata',
+            'pullRequest',
+            'fileReviews',
+            'summary',
+            'recommendations',
+            'metadata',
             ])
         );
     });

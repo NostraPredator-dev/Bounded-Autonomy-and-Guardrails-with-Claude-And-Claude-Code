@@ -1,0 +1,399 @@
+{
+  "pullRequest": {
+    "owner": "udacity",
+    "repo": "cd14715-simple-todo-app",
+    "number": 3
+  },
+  "fileReviews": [
+    {
+      "file": "src/premium.ts",
+      "codeQuality": {
+        "file": "src/premium.ts",
+        "issues": [
+          {
+            "line": 30,
+            "severity": "critical",
+            "category": "security",
+            "description": "Card number storage violates PCI DSS standards. Should never be directly handled by the application.",
+            "suggestion": "Use PCI-compliant payment processor (Stripe, Square, PayPal) with tokenization. Never store raw card data; use payment tokens exclusively."
+          },
+          {
+            "line": 40,
+            "severity": "critical",
+            "category": "security",
+            "description": "CVV codes should never be logged, stored, or in error messages. CVV exposure in logs persists indefinitely in log aggregation systems.",
+            "suggestion": "Never log CVV values. Implement data masking in logging layer. Mask payment-related error messages in responses."
+          },
+          {
+            "line": 1,
+            "severity": "critical",
+            "category": "security",
+            "description": "No CSRF protection for payment endpoints. Payment processing endpoints lack CSRF tokens or server-side validation.",
+            "suggestion": "Implement CSRF token validation for all payment mutations. Validate referer/origin headers. Use POST with idempotency keys."
+          },
+          {
+            "line": 80,
+            "severity": "high",
+            "category": "security",
+            "description": "Missing payment state validation and idempotency. Subscription state changes may not prevent race conditions.",
+            "suggestion": "Use idempotency keys for all payment operations. Implement database-level unique constraints. Use atomic transactions."
+          },
+          {
+            "line": 160,
+            "severity": "high",
+            "category": "security",
+            "description": "No subscription feature access control validation. hasFeatureAccess() lacks feature set validation.",
+            "suggestion": "Validate both subscription status AND active features. Refresh subscription data on critical operations. Always fetch fresh data."
+          },
+          {
+            "line": 1,
+            "severity": "high",
+            "category": "security",
+            "description": "Missing webhook verification for payment processor. Webhooks not verified, allowing forged events.",
+            "suggestion": "Verify webhook signatures using processor's public key. Implement replay protection with timestamps. Use idempotency keys."
+          },
+          {
+            "line": 170,
+            "severity": "medium",
+            "category": "performance",
+            "description": "N+1 query pattern in getUserSubscription. Fetches features in loops, causing linear database queries.",
+            "suggestion": "Use JOIN queries or batch loading. Implement DataLoader. Cache subscription data with TTL."
+          },
+          {
+            "line": 40,
+            "severity": "medium",
+            "category": "performance",
+            "description": "Synchronous crypto operations on hot path. Blocking event loop during payment processing.",
+            "suggestion": "Use async crypto operations or worker threads. Pre-compute hashes. Use Web Crypto API for browser operations."
+          },
+          {
+            "line": 90,
+            "severity": "medium",
+            "category": "performance",
+            "description": "Missing query result caching for calculateSubscriptionPrice. Recalculates identical inputs repeatedly.",
+            "suggestion": "Implement in-memory caching with TTL. Use memoization for deterministic functions. Invalidate on config changes."
+          },
+          {
+            "line": 30,
+            "severity": "high",
+            "category": "maintainability",
+            "description": "Inadequate error handling. Payment functions lack proper error recovery and retry logic.",
+            "suggestion": "Implement custom error classes. Add retry logic with exponential backoff. Provide detailed error messages and context."
+          },
+          {
+            "line": 20,
+            "severity": "high",
+            "category": "maintainability",
+            "description": "Missing input validation on PaymentDetails. Payment details not validated against schema before processing.",
+            "suggestion": "Use schema validation library (Zod, Joi, Yup). Validate all inputs. Reject invalid amounts. Use branded types."
+          },
+          {
+            "line": 1,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Insufficient logging and observability. Payment operations lack structured logging for debugging and compliance.",
+            "suggestion": "Implement structured JSON logging with correlation IDs. Log all payment state transitions. Implement retention policies."
+          },
+          {
+            "line": 90,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Overly complex pricing calculation logic. Tax and fee calculations involve deep nesting.",
+            "suggestion": "Extract pricing logic into separate functions. Use decimal library for monetary calculations. Test edge cases."
+          },
+          {
+            "line": 1,
+            "severity": "medium",
+            "category": "maintainability",
+            "description": "Weak type safety throughout module. Functions lack proper TypeScript types.",
+            "suggestion": "Define clear interfaces for all payment/subscription types. Create discriminated unions. Use branded types."
+          },
+          {
+            "line": 140,
+            "severity": "high",
+            "category": "bug-risk",
+            "description": "Race conditions in subscription state transitions. Concurrent requests may corrupt state.",
+            "suggestion": "Use database-level locking. Implement optimistic locking. Add unique constraints on active subscriptions. Use FOR UPDATE."
+          }
+        ],
+        "overallScore": 25,
+        "summary": "Critical security vulnerabilities dominate this 190-line payment processing module. PCI DSS compliance violations (storing card numbers, CVV exposure), missing CSRF protection, inadequate error handling, and poor logging create severe business and security risks. The module handles monetary transactions and feature authorization without any test coverage."
+      },
+      "testCoverage": {
+        "file": "src/premium.ts",
+        "hasTests": false,
+        "testFiles": [],
+        "untestedPaths": [
+          {
+            "type": "function",
+            "location": "processPremiumPayment(userId, payment, tier)",
+            "priority": "critical",
+            "reasoning": "Orchestrates entire payment flow. Any failure results in revenue loss or state corruption.",
+            "suggestedTest": "Test complete happy path: should create transaction and subscription with correct tier and features"
+          },
+          {
+            "type": "function",
+            "location": "validatePaymentDetails(payment)",
+            "priority": "critical",
+            "reasoning": "Security-critical validation of payment credentials. Missing tests create security vulnerabilities.",
+            "suggestedTest": "Test valid card: return true. Test expired card: return false. Test invalid CVV: return false."
+          },
+          {
+            "type": "branch",
+            "location": "validatePaymentDetails() - expiry check",
+            "priority": "critical",
+            "reasoning": "Boundary condition for expiry. Incorrect logic allows expired cards through.",
+            "suggestedTest": "Test current/future month: return true. Test past month: return false"
+          },
+          {
+            "type": "function",
+            "location": "chargeCard(payment, amount)",
+            "priority": "critical",
+            "reasoning": "Direct database transaction for payment recording. Missing tests for masking and error handling.",
+            "suggestedTest": "Test valid charge: should insert with masked card. Verify CVV never stored. Test database error."
+          },
+          {
+            "type": "edge-case",
+            "location": "chargeCard() - card masking security",
+            "priority": "critical",
+            "reasoning": "PCI compliance requires card masking. If full card stored, represents security breach.",
+            "suggestedTest": "Verify database insert called with masked value (*****830366), not full number. Verify CVV undefined."
+          },
+          {
+            "type": "function",
+            "location": "calculateSubscriptionPrice(tier)",
+            "priority": "high",
+            "reasoning": "Financial calculation including tax and fees. Edge cases result in incorrect billing.",
+            "suggestedTest": "Test BASIC tier pricing. Test ENTERPRISE tier pricing. Verify tax and fee calculations"
+          },
+          {
+            "type": "function",
+            "location": "upgradeUserSubscription(userId, tier)",
+            "priority": "high",
+            "reasoning": "Subscription state mutation. Missing tests for feature mapping and expiry calculation.",
+            "suggestedTest": "Create subscription. Verify tier set correctly, features array complete, expiry date is 1 year from now"
+          },
+          {
+            "type": "branch",
+            "location": "upgradeUserSubscription() - feature mapping",
+            "priority": "high",
+            "reasoning": "ENTERPRISE tier must include all features. If incomplete, premium customers lack paid features.",
+            "suggestedTest": "Assert ENTERPRISE features includes all required features including api_access and team_collaboration"
+          },
+          {
+            "type": "edge-case",
+            "location": "upgradeUserSubscription() - expiry date calculation",
+            "priority": "high",
+            "reasoning": "Expiry calculation must be exactly 1 year. Off-by-one errors result in incorrect lengths.",
+            "suggestedTest": "Assert validUntil is within 1 second of (now + 365 days)"
+          },
+          {
+            "type": "function",
+            "location": "hasFeatureAccess(userId, feature)",
+            "priority": "high",
+            "reasoning": "Authorization control. Incorrect logic grants access to unpaid features.",
+            "suggestedTest": "User with premium features accessing included feature should return true. Same user accessing enterprise-only feature should return false"
+          },
+          {
+            "type": "edge-case",
+            "location": "hasFeatureAccess() - expiry boundary",
+            "priority": "high",
+            "reasoning": "Expiry boundary condition. Must distinguish 'now' (valid) from 'just expired' (invalid).",
+            "suggestedTest": "Set validUntil = now: should return true. Set validUntil = now - 1ms: should return false"
+          },
+          {
+            "type": "branch",
+            "location": "hasFeatureAccess() - feature not in array",
+            "priority": "medium",
+            "reasoning": "If feature exists check not implemented correctly, could grant unauthorized access.",
+            "suggestedTest": "User subscription missing feature should return false when checking access"
+          },
+          {
+            "type": "function",
+            "location": "getUserSubscription(userId)",
+            "priority": "low",
+            "reasoning": "Simple read operation. Main risk is null handling and database error propagation.",
+            "suggestedTest": "Get existing user: return Subscription. Get nonexistent: return null. Database error: throw"
+          },
+          {
+            "type": "edge-case",
+            "location": "processPremiumPayment() - partial failure rollback",
+            "priority": "high",
+            "reasoning": "If payment charges but subscription upgrade fails, user loses money with no subscription.",
+            "suggestedTest": "Mock chargeCard success but upgradeUserSubscription failure. Assert processPremiumPayment initiates refund"
+          },
+          {
+            "type": "edge-case",
+            "location": "processPremiumPayment() - duplicate request idempotency",
+            "priority": "medium",
+            "reasoning": "If same payment processed twice, user charged twice. Must detect duplicates.",
+            "suggestedTest": "Call processPremiumPayment twice identically. Assert only one database charge, same transactionId"
+          }
+        ],
+        "coverageEstimate": 0,
+        "summary": "CRITICAL: This 190-line payment processing module has ZERO test coverage. All 7 primary functions are untested. The module handles monetary transactions, subscription state management, and feature authorization - all business-critical functionality. Missing test coverage creates vulnerabilities in payment validation, charging logic, subscription state management, and authorization. Estimated 73+ test cases needed covering 305+ lines of test code."
+      },
+      "refactorings": {
+        "file": "src/premium.ts",
+        "suggestions": [
+          {
+            "type": "extract-function",
+            "location": "Lines 93-110 (calculateSubscriptionPrice) and Lines 143-145 (feature lists)",
+            "impact": "high",
+            "description": "Hardcoded pricing ($9.99, $49.99), tax rate (0.08), processing fee (0.029), and feature lists scattered throughout functions. Create centralized configuration enabling easy updates and environment-based overrides.",
+            "before": "const PRICING = { premium: 9.99, enterprise: 49.99 };\nconst TAX_RATE = 0.08;",
+            "after": "export const SUBSCRIPTION_CONFIG = { tiers: { premium: { basePrice: 9.99, features: [...] as const } }, pricing: { taxRate: 0.08 } } as const;",
+            "benefits": "Centralized configuration, environment-based overrides, reduced magic numbers, improved type safety, facilitates A/B testing"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 30, 45, 78 (error handling)",
+            "impact": "high",
+            "description": "Generic Error objects with string messages lack structure. Create custom PaymentError class with error codes and metadata.",
+            "before": "throw new Error('Invalid payment details');",
+            "after": "throw new PaymentError('Invalid payment details', PaymentErrorCode.INVALID_CARD_DETAILS);",
+            "benefits": "Structured error handling, distinguishes error types, provides logging metadata, enables error-specific retry strategies"
+          },
+          {
+            "type": "modernize",
+            "location": "Lines 12-13 (Subscription interface)",
+            "impact": "medium",
+            "description": "String literal types and generic feature arrays lack type safety. Use discriminated unions and branded types.",
+            "before": "export interface Subscription { userId: string; tier: 'free' | 'premium' | 'enterprise'; }",
+            "after": "export type Subscription = (FreeSubscription | PaidSubscription) & { readonly userId: string };",
+            "benefits": "Exhaustive type checking, type guards narrow types, branded types prevent stringly-typed data, better IDE autocomplete"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 115-139 (hasFeatureAccess, getUserSubscription) and 102-110 (chargeCard)",
+            "impact": "medium",
+            "description": "Database queries mixed with business logic throughout functions. Apply Repository pattern to separate data access from business logic.",
+            "before": "export async function hasFeatureAccess(userId: string, feature: string): Promise<boolean> { const query = 'SELECT...'; }",
+            "after": "export class SubscriptionService { constructor(private readonly repository: ISubscriptionRepository) {} async hasFeatureAccess(...) { ... } }",
+            "benefits": "Clear separation of concerns, testable with mock repository, centralized database queries, reusable across application"
+          },
+          {
+            "type": "extract-function",
+            "location": "Lines 65-85 (validatePaymentDetails)",
+            "impact": "medium",
+            "description": "Validation returns only boolean with no error details. Create dedicated PaymentValidator class providing detailed validation errors.",
+            "before": "function validatePaymentDetails(payment: PaymentDetails): boolean { if (cardNumber.length !== 16) return false; }",
+            "after": "export class PaymentValidator { static validatePaymentDetails(payment: PaymentDetails): { valid: boolean; errors: string[] } { ... } }",
+            "benefits": "Detailed error messages, centralized validation rules, independently testable, reusable across functions"
+          },
+          {
+            "type": "pattern-improvement",
+            "location": "Lines 23-47 (processPremiumPayment) and 102-110 (chargeCard)",
+            "impact": "medium",
+            "description": "Payment processing tightly coupled to database implementation. Apply Strategy pattern to enable swapping payment processors.",
+            "before": "async function chargeCard(payment: PaymentDetails, amount: number): Promise<boolean> { const query = 'INSERT...' }",
+            "after": "export interface IPaymentProcessor { processPayment(payment, amount): Promise<PaymentResult>; } export class DatabasePaymentProcessor implements IPaymentProcessor { ... }",
+            "benefits": "Easy to swap payment processors, testable without real payment gateway, clear interface contracts"
+          },
+          {
+            "type": "simplify",
+            "location": "Lines 101-110 (chargeCard error handling)",
+            "impact": "low",
+            "description": "Returns boolean without context, errors silently logged to console. Modernize to return structured result with error context.",
+            "before": "try { await db.query(...); return true; } catch (error) { console.error(...); return false; }",
+            "after": "try { const result = await db.query(...); return { success: true, transactionId: result[0].id }; } catch (error) { throw new PaymentError(...); }",
+            "benefits": "Structured result instead of boolean, better error logging, explicit error handling, more informative messages"
+          },
+          {
+            "type": "extract-function",
+            "location": "Lines 128-133 (upgradeUserSubscription - date handling)",
+            "impact": "low",
+            "description": "Date calculation (adding 1 year) done inline and inconsistently. Extract date utility for reuse and testability.",
+            "before": "const validUntil = new Date(); validUntil.setFullYear(validUntil.getFullYear() + 1);",
+            "after": "export function getSubscriptionEndDate(durationYears: number): Date { const endDate = new Date(); endDate.setFullYear(endDate.getFullYear() + durationYears); return endDate; } const validUntil = getSubscriptionEndDate(...);",
+            "benefits": "Reusable and testable date utility, consistent timestamp handling, clearer code intent"
+          }
+        ],
+        "summary": "Eight major refactoring opportunities identified. Priority: (1) Extract configuration, (2) Custom error classes, (3) Discriminated unions, (4) Repository pattern, (5) Validation layer, (6) Strategy pattern, (7) Error handling, (8) Date utilities. These will improve testability, maintainability, type safety, and configuration flexibility."
+      }
+    }
+  ],
+  "summary": {
+    "totalFiles": 1,
+    "overallScore": 25,
+    "criticalIssues": 7,
+    "highPriorityTests": 10,
+    "refactoringOpportunities": 8
+  },
+  "recommendations": [
+    {
+      "priority": "critical",
+      "category": "Security",
+      "description": "MUST FIX before merge: PCI DSS compliance violations including card number storage, CVV exposure, missing CSRF protection, and no idempotency keys. These create severe security and regulatory risks.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "critical",
+      "category": "Testing",
+      "description": "MUST FIX before merge: Zero test coverage on payment processing, subscription management, and feature authorization. Add 73+ test cases covering all functions and edge cases before shipping.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Error Handling",
+      "description": "Implement custom error classes with structured error codes and metadata. Replace generic Error objects with PaymentError, adding detailed logging and error context.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Type Safety",
+      "description": "Implement discriminated union types for subscriptions, branded types for validated payment data, and comprehensive type guards to prevent runtime errors.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "high",
+      "category": "Architecture",
+      "description": "Apply Repository pattern to separate database logic from business logic. Extract SubscriptionRepository and PaymentService to enable testing and configuration flexibility.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Configuration",
+      "description": "Extract hardcoded pricing ($9.99, $49.99), tax rate (0.08), processing fee (0.029), and feature lists into centralized SUBSCRIPTION_CONFIG file for environment-based overrides.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Validation",
+      "description": "Create dedicated PaymentValidator class with detailed validation error messages. Replace boolean validation with structured error reporting for better UX and debugging.",
+      "files": [
+        "src/premium.ts"
+      ]
+    },
+    {
+      "priority": "medium",
+      "category": "Design Patterns",
+      "description": "Implement Strategy pattern for payment processing to enable swapping between payment providers (Stripe, PayPal, mock). Create IPaymentProcessor interface with pluggable implementations.",
+      "files": [
+        "src/premium.ts"
+      ]
+    }
+  ],
+  "metadata": {
+    "analyzedAt": "2026-12-01T00:00:00Z",
+    "duration": 180,
+    "agentVersions": {
+      "code-quality-analyzer": "1.0",
+      "test-coverage-analyzer": "1.0",
+      "refactoring-suggester": "1.0",
+      "orchestrator": "1.0"
+    }
+  }
+}

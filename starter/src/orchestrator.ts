@@ -162,6 +162,8 @@ Fetch PR #${prNumber} from ${owner}/${repo}, run the code-quality-analyzer, test
         { issues: parsed.error.issues}
       )
     }
+
+    return parsed.data;
   }
 }
 

@@ -9,7 +9,7 @@ export class ReportGenerator {
    * Generate a Markdown report for PR comments
    */
   generateMarkdownReport(report: ReviewReport): string {
-    const { summary, recommendations, fileReviews } = report;
+    const { pullRequest, summary, recommendations, fileReviews } = report;
 
     const formattedRecs = recommendations.slice(0, 5).map((rec, idx) => {
       const emoji = {
@@ -57,6 +57,9 @@ ${refactorings.suggestions.length > 2 ? `\n  *...and ${refactorings.suggestions.
 
     return `# 🔍 Code Review Report
 
+**PR:** ${pullRequest.owner}#${pullRequest.number}  
+**Repo:** ${pullRequest.repo}
+
 ## Summary
 
 | Metric | Value |
@@ -85,7 +88,7 @@ ${formattedFiles}
    * Generate an HTML report for web display
    */
   generateHTMLReport(report: ReviewReport): string {
-    const { summary, recommendations, metadata } = report;
+    const { pullRequest, summary, recommendations, metadata } = report;
 
     const recList = recommendations.slice(0, 5).map(r => `
       <li class="rec-${r.priority}">
@@ -141,6 +144,8 @@ ${formattedFiles}
 </head>
 <body>
   <h1>🔍 Code Review Report</h1>
+  <p><strong>PR:</strong> ${pullRequest.owner}#${pullRequest.number}<br>
+  <strong>Repo:</strong> ${pullRequest.repo}</p>
   
   <div class="summary">
     <div class="metric">

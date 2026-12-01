@@ -126,7 +126,7 @@ Fetch PR #${prNumber} from ${owner}/${repo}, run the code-quality-analyzer, test
             3,
             500
           ),
-        120000,
+        1000000,
         `Review timed out for ${owner}/${repo}#${prNumber}`
       )
     } catch (error) {
